@@ -27,8 +27,10 @@ class GameView:
         cx = WINDOW_WIDTH // 2
 
         title_surf = self.font.render(
-            "Jeu de course 2D", True, COLOR_ACCENT)
+            "Jeu de course 2D - Solo", True, COLOR_ACCENT)
         self.screen.blit(title_surf, title_surf.get_rect(center=(cx, 160)))
+        subtitle = self.font.render("Un joueur : fleches directionnelles pour conduire", True, COLOR_TEXT)
+        self.screen.blit(subtitle, subtitle.get_rect(center=(cx, 220)))
 
         options = [("JOUER (Enter)", GameState.RACING),
                    ("QUITTER (Escape)", None)]
@@ -70,11 +72,37 @@ class GameView:
     def _draw_finished(self, model: GameModel) -> None:
         progress = model.race_progress
         elapsed = progress.elapsed_seconds() if progress is not None else 0.0
-        minutes, seconds = divmod(int(elapsed), 60)
         cx, cy = WINDOW_WIDTH // 2, WINDOW_HEIGHT // 2
         title = self.font.render("COURSE TERMINEE !", True, COLOR_ACCENT)
-        result = self.font.render(f"Temps : {minutes:02d}:{seconds:02d}", True, COLOR_TEXT)
+        result = self.font.render(f"Temps : {self._format_time(elapsed)}", True, COLOR_TEXT)
+        if model.race_rank is None:
+            rank_text = "Hors du classement des 10 meilleurs temps"
+        else:
+            suffix = "er" if model.race_rank == 1 else "e"
+            rank_text = f"Classement personnel : {model.race_rank}{suffix}"
+        rank = self.font.render(rank_text, True, COLOR_TEXT)
+        heading = self.font.render("MEILLEURS TEMPS", True, COLOR_ACCENT)
+        self.screen.blit(title, title.get_rect(center=(cx, cy - 250)))
+        self.screen.blit(result, result.get_rect(center=(cx, cy - 185)))
+        self.screen.blit(rank, rank.get_rect(center=(cx, cy - 135)))
+        self.screen.blit(heading, heading.get_rect(center=(cx, cy - 65)))
+
+        records = model.leaderboard.records[:5]
+        if not records:
+            records_text = self.font.render("Aucun record", True, COLOR_TEXT)
+            self.screen.blit(records_text, records_text.get_rect(center=(cx, cy - 15)))
+        else:
+            for index, record in enumerate(records, start=1):
+                entry = self.font.render(
+                    f"{index}.  {self._format_time(record)}", True, COLOR_TEXT
+                )
+                self.screen.blit(entry, entry.get_rect(center=(cx, cy - 25 + index * 38)))
+
         hint = self.font.render("ENTREE : revenir au menu", True, COLOR_TEXT)
-        self.screen.blit(title, title.get_rect(center=(cx, cy - 70)))
-        self.screen.blit(result, result.get_rect(center=(cx, cy)))
-        self.screen.blit(hint, hint.get_rect(center=(cx, cy + 70)))
+        self.screen.blit(hint, hint.get_rect(center=(cx, WINDOW_HEIGHT - 45)))
+
+    @staticmethod
+    def _format_time(elapsed: float) -> str:
+        minutes = int(elapsed // 60)
+        seconds = elapsed - minutes * 60
+        return f"{minutes:02d}:{seconds:06.3f}"

@@ -3,6 +3,7 @@ from model.car import Car
 from model.circuit import Circuit
 from model.road_tile import RoadTile, TrackMarker
 from model.race_progress import RaceProgress
+from model.leaderboard import Leaderboard
 
 
 class GameModel:
@@ -12,6 +13,8 @@ class GameModel:
         self.circuit: Circuit | None = None
         self.car: Car | None = None
         self.race_progress: RaceProgress | None = None
+        self.leaderboard = Leaderboard()
+        self.race_rank: int | None = None
 
     def load_circuit(self) -> None:
         self.circuit = Circuit.build_default()
@@ -21,6 +24,7 @@ class GameModel:
             laps_to_finish=TOTAL_LAPS,
             start_tile=self.player_tile(),
         )
+        self.race_rank = None
 
     def spawn_car(self) -> None:
         start_tiles = self.circuit.tiles_with_marker(TrackMarker.START_FINISH)
@@ -51,3 +55,6 @@ class GameModel:
                 self.race_progress.update(self.player_tile())
                 if self.race_progress.finished:
                     self.state = GameState.FINISHED
+                    self.race_rank = self.leaderboard.add_result(
+                        self.race_progress.elapsed_seconds()
+                    )
