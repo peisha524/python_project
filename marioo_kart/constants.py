@@ -1,4 +1,5 @@
 WINDOW_WIDTH = 1024
+TOTAL_LAPS = 3
 WINDOW_HEIGHT = 768
 FPS = 60
 
@@ -18,6 +19,7 @@ class GameState:
     MENU = "menu"
     TRACK_SELECT = "track_select"
     RACING = "racing"
+    FINISHED = "finished"
 
 
 # --- Couleurs UI ---

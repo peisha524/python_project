@@ -1,7 +1,8 @@
-from constants import GameState
+from constants import GameState, TOTAL_LAPS
 from model.car import Car
 from model.circuit import Circuit
 from model.road_tile import RoadTile, TrackMarker, TerrainType
+from model.race_progress import RaceProgress
 
 
 class GameModel:
@@ -11,6 +12,8 @@ class GameModel:
         self.circuit: Circuit | None = None
         self.car: Car | None = None
         self.cars: list[Car] = []
+        self.race_progress: list[RaceProgress] = []
+        self.winner: int | None = None
         self.circuit_names = ["Circuit classique", "Circuit mixte"]
         self.selected_circuit_index = 0
 
@@ -26,6 +29,17 @@ class GameModel:
                     self.circuit.grid[row][col].terrain = TerrainType.ICE
 
         self.spawn_car()
+        self.winner = None
+        self.race_progress = [
+            RaceProgress(
+                checkpoints=self.circuit.checkpoint_tiles(),
+                laps_to_finish=TOTAL_LAPS,
+                start_tile=self.circuit.get_tile_at_position(
+                    car.x, car.y
+                ),
+            )
+            for car in self.cars
+        ]
 
     def spawn_car(self) -> None:
         start_line = self.circuit.tiles_with_marker(
@@ -63,5 +77,19 @@ class GameModel:
         if self.state != GameState.RACING or self.circuit is None:
             return
 
-        for car in self.cars:
+        for player_id, (car, progress) in enumerate(
+            zip(self.cars, self.race_progress),
+            start=1,
+        ):
             car.update_position(self.circuit)
+
+            tile = self.circuit.get_tile_at_position(
+                car.x, car.y
+            )
+            progress.update(tile)
+
+            if progress.finished and self.winner is None:
+                self.winner = player_id
+
+        if self.winner is not None:
+            self.state = GameState.FINISHED

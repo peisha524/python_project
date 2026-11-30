@@ -62,9 +62,20 @@ class Car:
             (0, 0, CAR_WIDTH, CAR_HEIGHT),
             border_radius=5,
         )
+        pygame.draw.polygon(
+            surf,
+            (255, 255, 255),
+            [
+                (CAR_WIDTH // 2, CAR_HEIGHT - 3),
+                (CAR_WIDTH // 2 - 6, CAR_HEIGHT - 13),
+                (CAR_WIDTH // 2 + 6, CAR_HEIGHT - 13),
+            ],
+        )
         return surf
 
     def get_rotated_sprite(self) -> tuple[pygame.Surface, pygame.Rect]:
-        rotated = pygame.transform.rotate(self.sprite, -self.angle)
-        rect = rotated.get_rect(center=(int(self.x), int(self.y)))
+        rotated = pygame.transform.rotate(self.sprite, self.angle)
+        rect = rotated.get_rect(
+            center=(int(self.x), int(self.y))
+        )
         return rotated, rect

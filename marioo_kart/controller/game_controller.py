@@ -35,7 +35,7 @@ class GameController:
 
             elif event.type == pygame.KEYDOWN:
                 self.handle_keydown(event.key)
-                
+
     def handle_keydown(self, key: int) -> None:
         state = self.model.state
 
@@ -47,6 +47,14 @@ class GameController:
 
         elif state == GameState.RACING:
             if key == pygame.K_ESCAPE:
+                self.model.state = GameState.TRACK_SELECT
+
+        elif state == GameState.FINISHED:
+            if key == pygame.K_RETURN:
+                self.model.load_circuit()
+                self.model.state = GameState.RACING
+
+            elif key == pygame.K_ESCAPE:
                 self.model.state = GameState.TRACK_SELECT
 
     def handle_menu_key(self, key: int) -> None:

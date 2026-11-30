@@ -12,6 +12,7 @@ class GameView:
     def __init__(self, screen: pygame.Surface):
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 24)
+        self.hud_font = pygame.font.SysFont("Arial", 18)
 
     def draw(self, model: GameModel) -> None:
         self.screen.fill(COLOR_BG)
@@ -22,6 +23,9 @@ class GameView:
         elif model.state == GameState.RACING:
             self._draw_racing(model)
             self._draw_hud(model)
+
+        elif model.state == GameState.FINISHED:
+            self._draw_results(model)
 
         pygame.display.flip()
 
@@ -84,10 +88,10 @@ class GameView:
         self.screen.blit(hint, hint.get_rect(center=(cx, 550)))
 
     def _draw_hud(self, model: GameModel) -> None:
-        if len(model.cars) < 2:
+        if len(model.cars) < 2 or len(model.race_progress) < 2:
             return
 
-        panel = pygame.Rect(10, 10, WINDOW_WIDTH - 20, 44)
+        panel = pygame.Rect(10, 3, WINDOW_WIDTH - 20, 58)
         pygame.draw.rect(
             self.screen, COLOR_PANEL, panel, border_radius=8
         )
@@ -95,22 +99,73 @@ class GameView:
         circuit_name = model.circuit_names[
             model.selected_circuit_index
         ]
-        title = self.font.render(
+        title = self.hud_font.render(
             circuit_name, True, COLOR_TEXT
         )
-        self.screen.blit(title, (22, 20))
+        self.screen.blit(title, (22, 7))
 
-        hint = self.font.render(
+        elapsed = model.race_progress[0].elapsed_seconds()
+        timer = self.hud_font.render(
+            f"Temps : {elapsed:.1f} s", True, COLOR_TEXT
+        )
+        self.screen.blit(
+            timer,
+            timer.get_rect(midtop=(WINDOW_WIDTH // 2, 7))
+        )
+
+        hint = self.hud_font.render(
             "Esc : circuits", True, COLOR_ACCENT
         )
         self.screen.blit(
             hint,
-            hint.get_rect(topright=(WINDOW_WIDTH - 22, 18))
+            hint.get_rect(topright=(WINDOW_WIDTH - 22, 7))
         )
 
-        for index, car in enumerate(model.cars):
-            text = self.font.render(
-                f"P{index + 1} : {car.speed:.1f} px/frame",
+        for index, (car, progress) in enumerate(
+            zip(model.cars, model.race_progress)
+        ):
+            text = self.hud_font.render(
+                f"P{index + 1}  {car.speed:.1f} px/frame"
+                f" | Tours faits : {progress.laps_completed}"
+                f"/{progress.laps_to_finish}"
+                f" | CP : {progress.next_checkpoint_index}"
+                f"/{len(progress.checkpoints)}",
                 True, car.color
             )
-            self.screen.blit(text, (300 + index * 250, 20))
+            self.screen.blit(
+                text, (22 + index * (WINDOW_WIDTH // 2), 34)
+            )
+
+    def _draw_results(self, model: GameModel) -> None:
+        if model.winner is None:
+            return
+
+        cx = WINDOW_WIDTH // 2
+        winner = model.winner
+        car = model.cars[winner - 1]
+        progress = model.race_progress[winner - 1]
+
+        title = self.font.render(
+            f"Victoire du joueur {winner} !",
+            True, car.color
+        )
+        self.screen.blit(
+            title, title.get_rect(center=(cx, 220))
+        )
+
+        result = self.font.render(
+            f"{progress.laps_completed} tours termines"
+            f" | Temps : {progress.elapsed_seconds():.2f} s",
+            True, COLOR_TEXT
+        )
+        self.screen.blit(
+            result, result.get_rect(center=(cx, 300))
+        )
+
+        hint = self.font.render(
+            "Enter : rejouer | Esc : choisir un circuit",
+            True, COLOR_ACCENT
+        )
+        self.screen.blit(
+            hint, hint.get_rect(center=(cx, 420))
+        )
