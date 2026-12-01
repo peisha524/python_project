@@ -14,6 +14,7 @@ class GameModel:
         self.cars: list[Car] = []
         self.race_progress: list[RaceProgress] = []
         self.winner: int | None = None
+        self.is_draw: bool = False
         self.circuit_names = ["Circuit classique", "Circuit mixte"]
         self.selected_circuit_index = 0
 
@@ -30,6 +31,7 @@ class GameModel:
 
         self.spawn_car()
         self.winner = None
+        self.is_draw = False
         self.race_progress = [
             RaceProgress(
                 checkpoints=self.circuit.checkpoint_tiles(),
@@ -77,6 +79,8 @@ class GameModel:
         if self.state != GameState.RACING or self.circuit is None:
             return
 
+        finishers = []
+
         for player_id, (car, progress) in enumerate(
             zip(self.cars, self.race_progress),
             start=1,
@@ -88,8 +92,10 @@ class GameModel:
             )
             progress.update(tile)
 
-            if progress.finished and self.winner is None:
-                self.winner = player_id
+            if progress.finished:
+                finishers.append(player_id)
 
-        if self.winner is not None:
+        if finishers:
+            self.is_draw = len(finishers) > 1
+            self.winner = None if self.is_draw else finishers[0]
             self.state = GameState.FINISHED

@@ -12,9 +12,12 @@ from controller.input_handler import InputHandler
 class GameController:
 
     def __init__(self):
-        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
+        """Initialise la fenêtre et les objets du jeu."""
+        self.screen = pygame.display.set_mode(
+            (WINDOW_WIDTH, WINDOW_HEIGHT)
+        )
         pygame.key.stop_text_input()
-        self.screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
+
         self.clock = pygame.time.Clock()
         self.model = GameModel()
         self.view = GameView(self.screen)

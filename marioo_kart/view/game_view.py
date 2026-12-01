@@ -47,6 +47,24 @@ class GameView:
             text_surf = self.font.render(
                 label, True, COLOR_ACCENT if i == 0 else COLOR_TEXT)
             self.screen.blit(text_surf, text_surf.get_rect(center=rect.center))
+        instructions = [
+            "P1 rouge : Z/W accelerer | S freiner | Q/A gauche | D droite",
+            "P2 bleu : fleche haut accelerer | bas freiner | gauche/droite tourner",
+            "Circuit : Haut/Bas choisir | Enter confirmer | Esc revenir",
+            "Course : passer les 3 checkpoints dans l'ordre, puis la ligne.",
+            "Le premier joueur qui termine 3 tours gagne.",
+        ]
+
+        for index, line in enumerate(instructions):
+            help_text = self.hud_font.render(
+                line, True, COLOR_TEXT
+            )
+            self.screen.blit(
+                help_text,
+                help_text.get_rect(
+                    center=(cx, 520 + index * 30)
+                )
+            )
 
     def _draw_racing(self, model: GameModel) -> None:
 
@@ -137,26 +155,42 @@ class GameView:
             )
 
     def _draw_results(self, model: GameModel) -> None:
-        if model.winner is None:
+        cx = WINDOW_WIDTH // 2
+
+        if model.is_draw:
+            title_text = "Egalite !"
+            title_color = COLOR_ACCENT
+
+            time1 = model.race_progress[0].elapsed_seconds()
+            time2 = model.race_progress[1].elapsed_seconds()
+            result_text = (
+                f"P1 : {time1:.2f} s | P2 : {time2:.2f} s"
+            )
+
+        elif model.winner is not None:
+            winner = model.winner
+            car = model.cars[winner - 1]
+            progress = model.race_progress[winner - 1]
+
+            title_text = f"Victoire du joueur {winner} !"
+            title_color = car.color
+            result_text = (
+                f"Tours termines : {progress.laps_completed}"
+                f" | Temps : {progress.elapsed_seconds():.2f} s"
+            )
+
+        else:
             return
 
-        cx = WINDOW_WIDTH // 2
-        winner = model.winner
-        car = model.cars[winner - 1]
-        progress = model.race_progress[winner - 1]
-
         title = self.font.render(
-            f"Victoire du joueur {winner} !",
-            True, car.color
+            title_text, True, title_color
         )
         self.screen.blit(
             title, title.get_rect(center=(cx, 220))
         )
 
         result = self.font.render(
-            f"{progress.laps_completed} tours termines"
-            f" | Temps : {progress.elapsed_seconds():.2f} s",
-            True, COLOR_TEXT
+            result_text, True, COLOR_TEXT
         )
         self.screen.blit(
             result, result.get_rect(center=(cx, 300))
