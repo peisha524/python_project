@@ -8,6 +8,7 @@ from constants import (
 from model.physics import (
     BOOST_ACCELERATION,
     BRAKE_DECELERATION,
+    DRIFT_EXIT_RATIO,
     ENGINE_ACCELERATION,
     MAX_REVERSE_SPEED,
     MAX_SPEED,
@@ -51,6 +52,7 @@ class Car:
         self.velocity = Vector2(0.0, 0.0)
         self.angle: float = 0.0
         self.steering_angle = 0.0
+        self.drifting = False
         self.controls = CarControls()
         self.boost_time = 0.0
         self.sprite = self.build_sprite()
@@ -111,6 +113,29 @@ class Car:
         if self.boost_time > 0.0:
             acceleration += BOOST_ACCELERATION
         return acceleration
+
+    def _update_drift_state(self, terrain: Terrain, lateral: float) -> None:
+        """Update the drifting flag with a hysteresis around the threshold."""
+        threshold = terrain.drift_threshold
+        slide = abs(lateral)
+        if self.drifting:
+            if slide < threshold * DRIFT_EXIT_RATIO:
+                self.drifting = False
+        elif slide > threshold:
+            self.drifting = True
+
+    def _lateral_damping(self, terrain: Terrain) -> float:
+        """Return the damping applied to the lateral speed.
+
+        While the player is steering, the car keeps the low grip of a drift.
+        Releasing the steering brings the normal grip back, which allows the
+        car to straighten up.
+        """
+        if not self.drifting:
+            return terrain.grip_coefficient(False)
+        if self.controls.steering == 0:
+            return terrain.grip_coefficient(False)
+        return terrain.grip_coefficient(True)
 
     def update_position(self) -> None:
         self.y += self.speed
