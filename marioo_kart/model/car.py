@@ -6,6 +6,7 @@ from constants import (
     CAR_WIDTH, CAR_HEIGHT, TILE_SIZE
 )
 from model.physics import (
+    AIR_DRAG,
     BOOST_ACCELERATION,
     BRAKE_DECELERATION,
     DRIFT_EXIT_RATIO,
@@ -14,6 +15,7 @@ from model.physics import (
     MAX_SPEED,
     MAX_STEER_ANGLE,
     REVERSE_ACCELERATION,
+    SPEED_DISPLAY_FACTOR,
     STEER_FULL_SPEED,
     STEER_RATE,
     STEER_SMOOTHING,
@@ -67,6 +69,11 @@ class Car:
         """Longitudinal speed, positive forward and negative in reverse."""
         heading = Vector2(math.cos(self.angle), math.sin(self.angle))
         return self.velocity.dot(heading)
+
+    @property
+    def speed_kmh(self) -> int:
+        """Readable speed displayed in the HUD."""
+        return int(abs(self.forward_speed) * SPEED_DISPLAY_FACTOR)
 
     def set_controls(self, controls: CarControls) -> None:
         """Replace the controls applied during the next physics step."""
@@ -136,6 +143,13 @@ class Car:
         if self.controls.steering == 0:
             return terrain.grip_coefficient(False)
         return terrain.grip_coefficient(True)
+
+    def _apply_air_friction(self, dt: float) -> None:
+        """Damp the total velocity with a speed dependent air friction."""
+        speed = self.velocity.length()
+        if speed <= 0.0:
+            return
+        self.velocity *= max(0.0, 1.0 - AIR_DRAG * speed * dt)
 
     def update_position(self) -> None:
         self.y += self.speed
