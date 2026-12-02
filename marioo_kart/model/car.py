@@ -1,11 +1,26 @@
-import pygame
+# Kart-Engine v2.3
+"""The car and its Trackmania-like driving model.
+
+The car stores a position, an orientation and a velocity vector. At each
+physics step the velocity is decomposed into:
+
+* a longitudinal component along the car orientation, controlled by the
+  throttle and the brakes;
+* a lateral component, which is the sliding speed. The lateral component is
+  damped by the grip of the terrain; when it becomes larger than the drift
+  threshold of the terrain, the car is drifting.
+
+Releasing the steering while drifting progressively restores the grip, which
+keeps the keyboard controls playable while preserving the heavy, sliding feel
+of a rally car.
+"""
+
+from __future__ import annotations
 import math
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 from pygame.math import Vector2
-from constants import (
-    CAR_WIDTH, CAR_HEIGHT, TILE_SIZE
-)
+
 from model.physics import (
     AIR_DRAG,
     BOOST_ACCELERATION,
@@ -23,6 +38,7 @@ from model.physics import (
     STEER_RATE,
     STEER_SMOOTHING,
 )
+from model.track_cell import TrackCell
 from model.terrain import Terrain
 
 @dataclass
@@ -50,21 +66,33 @@ class CarControls:
         return int(self.turn_left) - int(self.turn_right)
     
 class Car:
+    """A racing car controlled by one of the two players."""
 
-    def __init__(self, start_col: int, start_row: int):
-        self.x = start_col * TILE_SIZE + TILE_SIZE // 2
-        self.y = start_row * TILE_SIZE + TILE_SIZE // 2
+    def __init__(
+        self,
+        player_index: int,
+        start_position: Tuple[float, float],
+        start_angle: float,
+    ) -> None:
+        self.player_index = player_index
+        self.x, self.y = start_position
+        self.angle = start_angle
         self.velocity = Vector2(0.0, 0.0)
-        self.angle: float = 0.0
         self.steering_angle = 0.0
+
         self.drifting = False
-        self.controls = CarControls()
         self.boost_time = 0.0
         self.boost_cooldown = 0.0
-        self.respawn_x, self.respawn_y = self.x, self.y
-        self.respawn_angle = self.angle
-        self.sprite = self.build_sprite()
 
+        self.controls = CarControls()
+        self.last_cell: Optional[TrackCell] = None
+
+        self.respawn_x, self.respawn_y = start_position
+        self.respawn_angle = start_angle
+
+    # ------------------------------------------------------------------
+    # State accessors
+    # ------------------------------------------------------------------
     @property
     def speed(self) -> float:
         """Norm of the velocity, in pixels per second."""
@@ -86,6 +114,9 @@ class Car:
         """Whether the boost is currently active."""
         return self.boost_time > 0.0
 
+    # ------------------------------------------------------------------
+    # Controls and events
+    # ------------------------------------------------------------------
     def set_controls(self, controls: CarControls) -> None:
         """Replace the controls applied during the next physics step."""
         self.controls = controls
@@ -124,6 +155,46 @@ class Car:
         self.drifting = False
         self.boost_time = 0.0
         self.last_cell = None
+
+    # ------------------------------------------------------------------
+    # Physics
+    # ------------------------------------------------------------------
+    def update(self, dt: float, terrain: Terrain) -> None:
+        """Integrate the car dynamics for one fixed physics step.
+
+        Args:
+            dt: duration of the step in seconds.
+            terrain: terrain under the car during this step.
+        """
+        self.boost_time = max(0.0, self.boost_time - dt)
+        self.boost_cooldown = max(0.0, self.boost_cooldown - dt)
+
+        if terrain.is_void:
+            return
+
+        heading = Vector2(math.cos(self.angle), math.sin(self.angle))
+        forward_speed = self.velocity.dot(heading)
+
+        self._update_steering(dt, forward_speed)
+
+        heading = Vector2(math.cos(self.angle), math.sin(self.angle))
+        right = Vector2(-math.sin(self.angle), math.cos(self.angle))
+
+        longitudinal = self.velocity.dot(heading)
+        lateral = self.velocity.dot(right)
+
+        longitudinal += self._longitudinal_acceleration(terrain, longitudinal) * dt
+        longitudinal *= max(0.0, 1.0 - terrain.rolling_resistance * dt)
+        longitudinal = max(-MAX_REVERSE_SPEED, min(MAX_SPEED, longitudinal))
+
+        self._update_drift_state(terrain, lateral)
+        lateral *= math.exp(-self._lateral_damping(terrain) * dt)
+
+        self.velocity = heading * longitudinal + right * lateral
+        self._apply_air_friction(dt)
+
+        self.x += self.velocity.x * dt
+        self.y += self.velocity.y * dt
 
     def _update_steering(self, dt: float, forward_speed: float) -> None:
         """Smooth the steering angle and rotate the car orientation."""
@@ -197,16 +268,8 @@ class Car:
             return
         self.velocity *= max(0.0, 1.0 - AIR_DRAG * speed * dt)
 
-    def update_position(self) -> None:
-        self.y += self.speed
-
-    def build_sprite(self) -> pygame.Surface:
-        surf = pygame.Surface((CAR_WIDTH, CAR_HEIGHT), pygame.SRCALPHA)
-        pygame.draw.rect(surf, (255, 0, 0), (0, 0, CAR_WIDTH,
-                         CAR_HEIGHT), border_radius=5)
-        return surf
-
-    def get_rotated_sprite(self) -> tuple[pygame.Surface, pygame.Rect]:
-        rotated = pygame.transform.rotate(self.sprite, -self.angle)
-        rect = rotated.get_rect(center=(int(self.x), int(self.y)))
-        return rotated, rect
+    def __repr__(self) -> str:
+        return (
+            f"<Car player={self.player_index + 1} "
+            f"pos=({self.x:.1f}, {self.y:.1f}) speed={self.speed:.1f}>"
+        )
