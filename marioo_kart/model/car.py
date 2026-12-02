@@ -1,6 +1,7 @@
 import pygame
 import math
 from dataclasses import dataclass
+from typing import Tuple
 from pygame.math import Vector2
 from constants import (
     CAR_WIDTH, CAR_HEIGHT, TILE_SIZE
@@ -8,6 +9,8 @@ from constants import (
 from model.physics import (
     AIR_DRAG,
     BOOST_ACCELERATION,
+    BOOST_COOLDOWN,
+    BOOST_DURATION,
     BRAKE_DECELERATION,
     DRIFT_EXIT_RATIO,
     ENGINE_ACCELERATION,
@@ -57,6 +60,9 @@ class Car:
         self.drifting = False
         self.controls = CarControls()
         self.boost_time = 0.0
+        self.boost_cooldown = 0.0
+        self.respawn_x, self.respawn_y = self.x, self.y
+        self.respawn_angle = self.angle
         self.sprite = self.build_sprite()
 
     @property
@@ -75,9 +81,49 @@ class Car:
         """Readable speed displayed in the HUD."""
         return int(abs(self.forward_speed) * SPEED_DISPLAY_FACTOR)
 
+    @property
+    def is_boosting(self) -> bool:
+        """Whether the boost is currently active."""
+        return self.boost_time > 0.0
+
     def set_controls(self, controls: CarControls) -> None:
         """Replace the controls applied during the next physics step."""
         self.controls = controls
+
+    def give_boost(self) -> None:
+        """Activate a boost unless the boost is still cooling down."""
+        if self.boost_cooldown > 0.0:
+            return
+        self.boost_time = BOOST_DURATION
+        self.boost_cooldown = BOOST_COOLDOWN
+
+    def set_respawn_point(self, position: Tuple[float, float], angle: float) -> None:
+        """Set the position and the heading used after falling into the void.
+
+        This is called at the beginning of the race and every time the car
+        crosses a checkpoint. The heading is the one the car had when it
+        reached that point, so the car restarts facing forward along the track.
+
+        Args:
+            position: centre of the checkpoint (or of the start cell).
+            angle: forward heading to restore after the teleportation.
+        """
+        self.respawn_x, self.respawn_y = position
+        self.respawn_angle = angle
+
+    def teleport_to_respawn(self) -> None:
+        """Send the car back to its last checkpoint, facing forward.
+
+        The position and the heading are restored, while the velocity, the
+        steering direction and the transient drift/boost states are reset.
+        """
+        self.x, self.y = self.respawn_x, self.respawn_y
+        self.angle = self.respawn_angle
+        self.velocity.update(0.0, 0.0)
+        self.steering_angle = 0.0
+        self.drifting = False
+        self.boost_time = 0.0
+        self.last_cell = None
 
     def _update_steering(self, dt: float, forward_speed: float) -> None:
         """Smooth the steering angle and rotate the car orientation."""
