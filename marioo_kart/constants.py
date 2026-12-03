@@ -22,7 +22,7 @@ class GameState:
     FINISHED = "finished"
 
 
-# --- Couleurs UI ---
+
 COLOR_BG = (15, 15, 25)
 COLOR_TEXT = (240, 240, 240)
 COLOR_ACCENT = (255, 200, 0)

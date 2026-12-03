@@ -5,6 +5,7 @@ from constants import (
     GameState
 )
 from model.game_model import GameModel
+from model.car import CarControls
 from view.game_view import GameView
 from controller.input_handler import InputHandler
 
@@ -26,10 +27,10 @@ class GameController:
 
     def run(self) -> None:
         while self.running:
+            dt = min(self.clock.tick(FPS) / 1000.0, 0.1)
             self.handle_events()
-            self.update()
+            self.update(dt)
             self.render()
-            self.clock.tick(FPS)
 
     def handle_events(self) -> None:
         for event in pygame.event.get():
@@ -86,7 +87,7 @@ class GameController:
         elif key == pygame.K_ESCAPE:
             self.model.state = GameState.MENU
 
-    def update(self) -> None:
+    def update(self, dt: float = 1.0 / FPS) -> None:
         if self.model.state != GameState.RACING:
             return
 
@@ -97,19 +98,16 @@ class GameController:
             player_input = self.input_handler.get_inputs(player_id)
             self.apply_input(car, player_input)
 
-        self.model.update()
+        self.model.update(dt)
 
     def apply_input(self, car, player_input) -> None:
-        tile = self.model.circuit.get_tile_at_position(car.x, car.y)
-        traction = tile.traction if tile is not None else 0.0
-        if player_input['accelerate']:
-            car.accelerate(traction)
-        if player_input['brake']:
-            car.brake(traction)
-        if player_input['steer_left']:
-            car.steer(-1, traction)
-        if player_input['steer_right']:
-            car.steer(1, traction)
+        """Transmet les commandes completes de cette frame au moteur physique."""
+        car.set_controls(CarControls(
+            accelerate=player_input["accelerate"],
+            brake=player_input["brake"],
+            turn_left=player_input["steer_left"],
+            turn_right=player_input["steer_right"],
+        ))
 
     def render(self) -> None:
         self.view.draw(self.model)

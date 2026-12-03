@@ -5,8 +5,7 @@ from model.road_tile import RoadTile, TerrainType, TrackMarker
 
 
 class Circuit:
-    """A rectangular, row-major grid of terrain cells for one race track."""
-
+    
     def __init__(self, grid: list[list[RoadTile]]):
         if not grid or not grid[0]:
             raise ValueError("A circuit grid cannot be empty")
@@ -60,6 +59,7 @@ class Circuit:
             "S": TerrainType.SAND,
             "I": TerrainType.ICE,
             "#": TerrainType.BARRIER,
+            "V": TerrainType.VOID,
         }
         marker_by_symbol = {
             "X": TrackMarker.START_FINISH,

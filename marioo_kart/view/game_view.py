@@ -143,7 +143,7 @@ class GameView:
             zip(model.cars, model.race_progress)
         ):
             text = self.hud_font.render(
-                f"P{index + 1}  {car.speed:.1f} px/frame"
+                f"P{index + 1}  {car.speed:.1f} px/s"
                 f" | Tours faits : {progress.laps_completed}"
                 f"/{progress.laps_to_finish}"
                 f" | CP : {progress.next_checkpoint_index}"

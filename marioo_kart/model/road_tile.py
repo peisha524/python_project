@@ -13,6 +13,7 @@ class TerrainType(Enum):
     SAND = ("sand", 0.42, True)
     ICE = ("ice", 0.12, True)
     BARRIER = ("barrier", 0.00, False)
+    VOID = ("void", 0.00, False)
 
     def __init__(self, label: str, traction: float, drivable: bool):
         self.label = label
@@ -37,6 +38,7 @@ _TERRAIN_COLORS = {
     TerrainType.SAND: (212, 184, 116),
     TerrainType.ICE: (165, 218, 232),
     TerrainType.BARRIER: (190, 65, 55),
+    TerrainType.VOID: (15, 15, 25),
 }
 
 

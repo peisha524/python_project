@@ -4,8 +4,7 @@ from model.road_tile import RoadTile, TrackMarker
 
 
 class RaceProgress:
-    """Tracks ordered checkpoints, completed laps, and the finish time."""
-
+    
     def __init__(
         self,
         checkpoints: list[RoadTile] | None = None,

@@ -1,8 +1,10 @@
-from constants import GameState, TOTAL_LAPS
+import math
+from constants import GameState, TOTAL_LAPS, TILE_SIZE, FPS
 from model.car import Car
 from model.circuit import Circuit
 from model.road_tile import RoadTile, TrackMarker, TerrainType
 from model.race_progress import RaceProgress
+from model.terrain import Terrain
 
 
 class GameModel:
@@ -48,19 +50,10 @@ class GameModel:
             TrackMarker.START_FINISH
         )[0]
 
-        car1 = Car(
-            start_line.col,
-            start_line.row,
-            color=(255, 0, 0),
-        )
-        car2 = Car(
-            start_line.col,
-            start_line.row + 1,
-            color=(0, 150, 255),
-        )
-
-        car1.angle = 90.0
-        car2.angle = 90.0
+        x = (start_line.col + 0.5) * TILE_SIZE
+        y = (start_line.row + 0.5) * TILE_SIZE
+        car1 = Car(0, (x, y), 0.0, color=(255, 0, 0))
+        car2 = Car(1, (x, y + TILE_SIZE), 0.0, color=(0, 150, 255))
 
         self.cars = [car1, car2]
         self.car = car1
@@ -75,27 +68,67 @@ class GameModel:
             return frozenset()
         return self.circuit.get_markers_at_pixel(self.car.x, self.car.y)
 
-    def update(self) -> None:
-        if self.state != GameState.RACING or self.circuit is None:
+    def update(self, dt: float = 1.0 / FPS) -> None:
+    
+        if self.state != GameState.RACING or self.circuit is None or dt <= 0:
             return
 
-        finishers = []
+        dt = min(dt, 0.1)
+        steps = max(1, math.ceil(dt * 120))
+        step_dt = dt / steps
 
-        for player_id, (car, progress) in enumerate(
-            zip(self.cars, self.race_progress),
-            start=1,
-        ):
-            car.update_position(self.circuit)
+        respawned = set()
+        for _ in range(steps):
+            finishers = []
+            for player_id, (car, progress) in enumerate(
+                zip(self.cars, self.race_progress), start=1
+            ):
+                if player_id in respawned:
+                    continue
+                tile = self.circuit.get_tile_at_position(car.x, car.y)
+                terrain = Terrain.from_tile(tile)
+                if terrain.is_void:
+                    car.teleport_to_respawn()
+                    respawned.add(player_id)
+                    continue
 
-            tile = self.circuit.get_tile_at_position(
-                car.x, car.y
-            )
-            progress.update(tile)
+                previous_position = (car.x, car.y)
+                car.update(step_dt, terrain)
+                tile = self.circuit.get_tile_at_position(car.x, car.y)
 
-            if progress.finished:
-                finishers.append(player_id)
+                if Terrain.from_tile(tile).is_void:
+                    car.teleport_to_respawn()
+                    respawned.add(player_id)
+                    continue
 
-        if finishers:
-            self.is_draw = len(finishers) > 1
-            self.winner = None if self.is_draw else finishers[0]
-            self.state = GameState.FINISHED
+                if not tile.is_drivable:
+                    car.x, car.y = previous_position
+                    car.velocity.update(0.0, 0.0)
+                    continue
+
+                if tile is not car.last_cell:
+                    if tile.marker == TrackMarker.BOOST:
+                        car.give_boost()
+                    car.last_cell = tile
+
+                old_checkpoint = progress.next_checkpoint_index
+                old_laps = progress.laps_completed
+                progress.update(tile)
+                if (
+                    progress.next_checkpoint_index > old_checkpoint
+                    or progress.laps_completed > old_laps
+                ):
+                    car.set_respawn_point(
+                        ((tile.col + 0.5) * TILE_SIZE,
+                         (tile.row + 0.5) * TILE_SIZE),
+                        car.angle,
+                    )
+
+                if progress.finished:
+                    finishers.append(player_id)
+
+            if finishers:
+                self.is_draw = len(finishers) > 1
+                self.winner = None if self.is_draw else finishers[0]
+                self.state = GameState.FINISHED
+                return
