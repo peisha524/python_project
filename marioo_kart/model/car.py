@@ -1,5 +1,6 @@
 import pygame
 import math
+from pathlib import Path
 from constants import (
     CAR_ACCELERATION, CAR_BRAKING, CAR_TURN_RATE, CAR_MAX_SPEED,
     CAR_WIDTH, CAR_HEIGHT, TILE_SIZE
@@ -55,23 +56,33 @@ class Car:
         self._was_on_boost = on_boost
 
     def build_sprite(self) -> pygame.Surface:
-        surf = pygame.Surface((CAR_WIDTH, CAR_HEIGHT), pygame.SRCALPHA)
-        pygame.draw.rect(
-            surf,
-            self.color,
-            (0, 0, CAR_WIDTH, CAR_HEIGHT),
-            border_radius=5,
+        """Charge la texture rouge ou bleue, orientee vers le bas."""
+        filename = (
+            "racing_red.png"
+            if self.color[0] >= self.color[2]
+            else "racing_blue.png"
         )
-        pygame.draw.polygon(
-            surf,
-            (255, 255, 255),
-            [
-                (CAR_WIDTH // 2, CAR_HEIGHT - 3),
-                (CAR_WIDTH // 2 - 6, CAR_HEIGHT - 13),
-                (CAR_WIDTH // 2 + 6, CAR_HEIGHT - 13),
-            ],
+        asset_path = (
+            Path(__file__).resolve().parents[1]
+            / "assets" / "cars" / filename
         )
-        return surf
+        sprite = pygame.image.load(str(asset_path)).convert_alpha()
+
+        # Retire les marges transparentes avant la mise a l'echelle.
+        bounds = sprite.get_bounding_rect(min_alpha=16)
+        if bounds.width == 0 or bounds.height == 0:
+            raise ValueError(f"Texture de voiture vide : {asset_path}")
+        sprite = sprite.subsurface(bounds)
+
+        ratio = min(
+            CAR_WIDTH / sprite.get_width(),
+            CAR_HEIGHT / sprite.get_height(),
+        )
+        size = (
+            max(1, round(sprite.get_width() * ratio)),
+            max(1, round(sprite.get_height() * ratio)),
+        )
+        return pygame.transform.smoothscale(sprite, size)
 
     def get_rotated_sprite(self) -> tuple[pygame.Surface, pygame.Rect]:
         rotated = pygame.transform.rotate(self.sprite, self.angle)
