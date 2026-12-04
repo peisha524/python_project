@@ -17,6 +17,7 @@ class GameController:
         self.screen = pygame.display.set_mode(
             (WINDOW_WIDTH, WINDOW_HEIGHT)
         )
+        # Disable text input to avoid problems with game controls.
         pygame.key.stop_text_input()
 
         self.clock = pygame.time.Clock()
@@ -27,6 +28,7 @@ class GameController:
 
     def run(self) -> None:
         while self.running:
+            # Convert milliseconds to seconds and limit large time steps.
             dt = min(self.clock.tick(FPS) / 1000.0, 0.1)
             self.handle_events()
             self.update(dt)

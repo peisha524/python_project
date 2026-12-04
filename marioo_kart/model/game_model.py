@@ -22,7 +22,7 @@ class GameModel:
 
     def load_circuit(self) -> None:
         self.circuit = Circuit.build_default()
-
+        # Use dirt at the top and ice at the bottom of the mixed track.
         if self.selected_circuit_index == 1:
             for col in range(3, self.circuit.cols - 3):
                 for row in (1, 2):
@@ -49,9 +49,10 @@ class GameModel:
         start_line = self.circuit.tiles_with_marker(
             TrackMarker.START_FINISH
         )[0]
-
+        # Place the red car at the center of the start tile.
         x = (start_line.col + 0.5) * TILE_SIZE
         y = (start_line.row + 0.5) * TILE_SIZE
+        # Place the blue car one tile below the red car.
         car1 = Car(0, (x, y), 0.0, color=(255, 0, 0))
         car2 = Car(1, (x, y + TILE_SIZE), 0.0, color=(0, 150, 255))
 
